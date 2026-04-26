@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>DoNoHarm — Autonomous IR Agent for SANS SIFT</title>
+<meta name="description" content="DoNoHarm: agente autonomo di incident response per SANS SIFT Workstation. Audit hash-chained, citation-only, guardrails architetturali. FIND EVIL hackathon." />
+<style>
+  :root {
+    --bg: #0b0d10;
+    --bg-soft: #11151a;
+    --panel: #161b22;
+    --line: #232a33;
+    --text: #e7eaee;
+    --muted: #8b97a3;
+    --accent: #59ffaf;        /* "safe" / verified green */
+    --accent-2: #6ea8ff;       /* trust boundary blue */
+    --warn: #ffb454;
+    --bad: #ff5d5d;
+    --code-bg: #0e1217;
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px dotted var(--accent); }
+  a:hover { color: #fff; border-bottom-style: solid; }
+
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* ─────────── topbar ─────────── */
+  .topbar {
+    border-bottom: 1px solid var(--line);
+    background: rgba(11,13,16,0.85);
+    backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .topbar .wrap {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 56px;
+  }
+  .brand {
+    font-family: var(--mono); font-weight: 600; letter-spacing: 0.02em;
+    color: #fff; font-size: 15px;
+  }
+  .brand .dot { color: var(--accent); }
+  .nav { display: flex; gap: 22px; font-size: 14px; }
+  .nav a { color: var(--muted); border: none; }
+  .nav a:hover { color: #fff; }
+
+  /* ─────────── hero ─────────── */
+  .hero {
+    padding: 96px 0 80px;
+    border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(60% 50% at 10% 0%, rgba(89,255,175,0.06), transparent 70%),
+      radial-gradient(50% 40% at 90% 10%, rgba(110,168,255,0.05), transparent 70%);
+  }
+  .kicker {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid rgba(89,255,175,0.3);
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(89,255,175,0.05);
+  }
+  h1 {
+    font-size: clamp(40px, 6vw, 68px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 22px 0 18px;
+    font-weight: 700;
+  }
+  h1 .accent { color: var(--accent); }
+  .lede {
+    font-size: 20px;
+    color: #c5cdd6;
+    max-width: 760px;
+    margin: 0 0 32px;
+  }
+  .lede strong { color: #fff; font-weight: 600; }
+  .hero-stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+    margin-top: 36px;
+  }
+  .stat {
+    border: 1px solid var(--line); background: var(--panel);
+    padding: 18px; border-radius: 10px;
+  }
+  .stat .v {
+    font-family: var(--mono);
+    font-size: 26px; color: #fff; font-weight: 600;
+    line-height: 1.1;
+  }
+  .stat .v .ok { color: var(--accent); }
+  .stat .l { font-size: 12px; color: var(--muted); margin-top: 6px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+  /* ─────────── sections ─────────── */
+  section { padding: 72px 0; border-bottom: 1px solid var(--line); }
+  section h2 {
+    font-size: 32px; letter-spacing: -0.01em;
+    margin: 0 0 8px; font-weight: 700;
+  }
+  section h2 .num {
+    font-family: var(--mono); color: var(--muted); font-size: 16px;
+    margin-right: 14px; font-weight: 500;
+  }
+  section .sub {
+    color: var(--muted); margin-bottom: 36px; max-width: 780px;
+  }
+  h3 {
+    font-size: 18px; margin: 0 0 8px; font-weight: 600;
+  }
+
+  /* ─────────── premise / problem ─────────── */
+  .premise {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 28px;
+  }
+  .premise .card {
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 12px; padding: 24px;
+  }
+  .card.bad { border-color: rgba(255,93,93,0.4); }
+  .card.bad h3::before { content: "✗ "; color: var(--bad); }
+  .card.good { border-color: rgba(89,255,175,0.35); }
+  .card.good h3::before { content: "✓ "; color: var(--accent); }
+
+  /* ─────────── flow diagram ─────────── */
+  .flow {
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px;
+    overflow-x: auto;
+  }
+  .flow svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+  /* ─────────── trust boundaries ─────────── */
+  .boundaries {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  }
+  .boundary {
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 10px; padding: 18px;
+    position: relative;
+  }
+  .boundary .b-num {
+    font-family: var(--mono); font-size: 11px; color: var(--accent-2);
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .boundary h3 { margin: 6px 0 10px; font-size: 16px; }
+  .boundary p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .boundary code { font-size: 12px; }
+
+  /* ─────────── tool table ─────────── */
+  table.tools {
+    width: 100%; border-collapse: collapse;
+    border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden;
+  }
+  table.tools th, table.tools td {
+    padding: 12px 14px; text-align: left; vertical-align: top;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  table.tools th {
+    background: var(--panel); color: var(--muted);
+    font-weight: 500; font-size: 12px; letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  table.tools td:first-child { font-family: var(--mono); color: var(--accent); white-space: nowrap; }
+  table.tools tr:last-child td { border-bottom: none; }
+
+  /* ─────────── threat / mitigation ─────────── */
+  table.tm {
+    width: 100%; border-collapse: collapse;
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  }
+  table.tm th, table.tm td {
+    padding: 14px 16px; text-align: left; vertical-align: top;
+    border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  table.tm th {
+    background: var(--panel); color: var(--muted);
+    font-weight: 500; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  table.tm td:first-child { width: 30%; }
+  table.tm td:last-child { font-family: var(--mono); color: var(--accent-2); font-size: 13px; }
+  table.tm tr:last-child td { border-bottom: none; }
+
+  /* ─────────── code blocks ─────────── */
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-family: var(--mono); font-size: 13.5px; line-height: 1.55;
+    color: #d6e0ea;
+    margin: 0;
+  }
+  pre .c { color: #6c7a89; }
+  pre .k { color: #ff85c1; }
+  pre .s { color: var(--accent); }
+  pre .n { color: var(--accent-2); }
+  pre .ok { color: var(--accent); }
+  pre .warn { color: var(--warn); }
+  code.inline {
+    font-family: var(--mono); font-size: 0.92em;
+    background: var(--code-bg); padding: 2px 6px; border-radius: 4px;
+    border: 1px solid var(--line);
+    color: #d6e0ea;
+  }
+
+  /* ─────────── audit entry ─────────── */
+  .audit {
+    display: grid; grid-template-columns: 1.1fr 1fr; gap: 22px;
+    align-items: stretch;
+  }
+  .audit .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px;
+  }
+  .audit .panel h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  /* ─────────── pipeline list ─────────── */
+  ol.pipeline { counter-reset: step; padding: 0; list-style: none; }
+  ol.pipeline > li {
+    counter-increment: step;
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 10px; padding: 18px 20px 18px 64px;
+    margin-bottom: 12px; position: relative;
+  }
+  ol.pipeline > li::before {
+    content: counter(step, decimal-leading-zero);
+    position: absolute; left: 18px; top: 18px;
+    font-family: var(--mono); color: var(--accent); font-size: 14px;
+  }
+  ol.pipeline h3 { margin: 0 0 4px; }
+  ol.pipeline p { margin: 0; color: var(--muted); font-size: 14px; }
+  ol.pipeline code.inline { font-size: 12px; }
+
+  /* ─────────── verdict pills ─────────── */
+  .verdicts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .pill {
+    font-family: var(--mono); font-size: 12px;
+    padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--bg-soft);
+  }
+  .pill.ok { color: var(--accent); border-color: rgba(89,255,175,0.4); }
+  .pill.warn { color: var(--warn); border-color: rgba(255,180,84,0.4); }
+  .pill.bad { color: var(--bad); border-color: rgba(255,93,93,0.4); }
+
+  /* ─────────── checklist ─────────── */
+  table.checklist { width: 100%; border-collapse: collapse; }
+  table.checklist td {
+    padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 14px;
+  }
+  table.checklist td:first-child { color: var(--accent); font-family: var(--mono); width: 40px; }
+  table.checklist td:last-child { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  table.checklist tr:last-child td { border-bottom: none; }
+
+  /* ─────────── footer ─────────── */
+  footer {
+    padding: 40px 0;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+  }
+  footer .row { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+
+  /* responsive */
+  @media (max-width: 880px) {
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+    .premise { grid-template-columns: 1fr; }
+    .boundaries { grid-template-columns: 1fr 1fr; }
+    .audit { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .boundaries { grid-template-columns: 1fr; }
+    h1 { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">do<span class="dot">·</span>no<span class="dot">·</span>harm</div>
+    <nav class="nav">
+      <a href="#problema">Problema</a>
+      <a href="#architettura">Architettura</a>
+      <a href="#flusso">Flusso</a>
+      <a href="#anti-allucinazione">Anti-allucinazione</a>
+      <a href="#numeri">Numeri</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ─────────── HERO ─────────── -->
+<div class="hero">
+  <div class="wrap">
+    <span class="kicker">FIND EVIL Hackathon · SANS Institute</span>
+    <h1>Un agente autonomo di IR che <span class="accent">non può mentire</span> e non può alterare le prove.</h1>
+    <p class="lede">
+      Gli attaccanti che usano AI raggiungono il domain admin in <strong>meno di 8 minuti</strong>.
+      I difensori non riescono a stargli dietro &mdash; ma un agente che <em>allucina</em> conclusioni o,
+      peggio, contamina le evidence è di valore <strong>negativo</strong>. <strong>DoNoHarm</strong>
+      è un Custom MCP Server che mette davanti a Volatility, Plaso, Sleuthkit, YARA &amp; co. quattro
+      barriere di fiducia in codice (non in prompt). Ogni claim del report cita una entry sigillata
+      di una catena hash. Le claim non citate vengono <em>scartate</em>.
+    </p>
+
+    <div class="hero-stats">
+      <div class="stat">
+        <div class="v"><span class="ok">32 / 32</span></div>
+        <div class="l">claims grounded · 0 unsupported</div>
+      </div>
+      <div class="stat">
+        <div class="v">~5s</div>
+        <div class="l">demo end-to-end (offline)</div>
+      </div>
+      <div class="stat">
+        <div class="v">19</div>
+        <div class="l">audit entries hash-chained</div>
+      </div>
+      <div class="stat">
+        <div class="v">10/10</div>
+        <div class="l">test passing in &lt;2s</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────── PROBLEMA ─────────── -->
+<section id="problema">
+  <div class="wrap">
+    <h2><span class="num">01</span>Il problema</h2>
+    <p class="sub">
+      L'incident response automatizzato fallisce in due modi opposti, ed entrambi sono catastrofici.
+      DoNoHarm è progettato per neutralizzare entrambi <em>in modo architetturale</em>, non con il prompt.
+    </p>
+    <div class="premise">
+      <div class="card bad">
+        <h3>L'agente che allucina</h3>
+        <p>Un LLM senza vincoli può inventare conclusioni: "l'attaccante ha esfiltrato 4&nbsp;GB",
+          "rilevato Cobalt Strike in PID 4044". Senza prove sotto la dichiarazione, il report è
+          inutilizzabile in un after-action review e <strong>indifendibile in tribunale</strong>.</p>
+      </div>
+      <div class="card bad">
+        <h3>L'agente che contamina</h3>
+        <p>Un agente che monta le evidence in read-write, scrive temp file accanto agli artifact,
+          o esegue tool che modificano timestamp, <strong>distrugge la chain of custody</strong>.
+          Le scoperte vere diventano inammissibili.</p>
+      </div>
+      <div class="card good">
+        <h3>L'agente verificabile</h3>
+        <p>Ogni affermazione cita un <code class="inline">evidence_id</code>. Ogni evidence_id
+          mappa a una entry sigillata: argv, exit code, hash di input/output, digest dello stdout,
+          timing. La catena è hash-chained: un singolo byte modificato si rileva alla lettura
+          successiva.</p>
+      </div>
+      <div class="card good">
+        <h3>L'agente che non tocca le evidence</h3>
+        <p>Le evidence sono montate <code class="inline">:ro</code>, lockate con
+          <code class="inline">chmod -w</code> + <code class="inline">chattr +i</code>, e verificate
+          via SHA-256 <em>prima</em> e <em>dopo</em> ogni esecuzione di tool. I binari operano su
+          copie scratch in tmpfs.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── COSA FA ─────────── -->
+<section id="cosa-fa">
+  <div class="wrap">
+    <h2><span class="num">02</span>Cosa fa DoNoHarm, in concreto</h2>
+    <p class="sub">
+      Da una directory di evidence (memory dump, immagine disco E01, file artifact) DoNoHarm
+      guida un'investigazione end-to-end e produce quattro file: il report con citazioni,
+      il report &ldquo;filtrato&rdquo; (allucinazioni rimosse), il file di validazione,
+      e la audit chain hash-chained.
+    </p>
+    <ol class="pipeline">
+      <li>
+        <h3>Registrazione delle evidence</h3>
+        <p>Lo <code class="inline">EvidenceVault</code> scansiona le root, calcola
+          SHA-256 di ogni artifact, applica <code class="inline">chmod -w</code> e tenta
+          <code class="inline">chattr +i</code>. Da questo momento, <em>nessuna</em> path
+          fuori dalla vault può essere referenziata dall'agente.</p>
+      </li>
+      <li>
+        <h3>Plan → act → reflect → cite</h3>
+        <p>L'orchestratore (Claude, oppure il playbook deterministico se non c'è API key)
+          chiama i tool MCP. Ogni risposta contiene un <code class="inline">evidence_id</code>
+          che l'agente è <strong>obbligato</strong> a citare nel report finale.</p>
+      </li>
+      <li>
+        <h3>Tool execution attraverso un singolo chokepoint</h3>
+        <p>Tutto passa da <code class="inline">ToolRunner.run_tool</code>: allow-list dei
+          binari, validazione argv, hash pre, esecuzione con timeout, hash post,
+          stdout/stderr digerito nella catena. Tampering ⇒ abort + entry di errore sigillata.</p>
+      </li>
+      <li>
+        <h3>Validazione indipendente</h3>
+        <p>Un secondo pass (<code class="inline">validator.py</code>) ri-verifica la catena,
+          ri-esegue un sample di plugin Volatility e confronta byte-per-byte lo stdout con
+          quello citato. Mismatch ⇒ claim <code class="inline">CONTRADICTED</code>.</p>
+      </li>
+      <li>
+        <h3>Filtraggio anti-allucinazione</h3>
+        <p>Il <code class="inline">ClaimValidator</code> emette un verdetto per ogni bullet
+          del report: <span class="pill ok">grounded</span>
+          <span class="pill warn">partially_grounded</span>
+          <span class="pill bad">unsupported</span>
+          <span class="pill bad">contradicted</span>. Le claim invalide vengono
+          esplicitamente marcate <code class="inline">⚠️ DROPPED</code> nel report finale.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ─────────── ARCHITETTURA ─────────── -->
+<section id="architettura">
+  <div class="wrap">
+    <h2><span class="num">03</span>Architettura: 4 trust boundaries in codice</h2>
+    <p class="sub">
+      "Architectural vs prompt-based guardrails" è una dimensione esplicita dei criteri di giudizio.
+      Ogni protezione di DoNoHarm è in una funzione Python che il modello non può aggirare,
+      <em>perché non parla mai col filesystem</em>.
+    </p>
+
+    <div class="flow">
+      <svg viewBox="0 0 1080 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture diagram">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#8b97a3"/>
+          </marker>
+          <linearGradient id="grOrch" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#1c2530"/>
+            <stop offset="1" stop-color="#161b22"/>
+          </linearGradient>
+        </defs>
+
+        <!-- outer container -->
+        <rect x="20" y="20" width="1040" height="440" rx="14" fill="#0e1217" stroke="#232a33"/>
+        <text x="36" y="46" fill="#8b97a3" font-family="ui-monospace,Menlo,monospace" font-size="11">CONTAINER · network_mode: none · read_only: true</text>
+
+        <!-- vault box -->
+        <rect x="40" y="60" width="1000" height="380" rx="12" fill="none" stroke="#6ea8ff" stroke-dasharray="6 4"/>
+        <text x="56" y="84" fill="#6ea8ff" font-family="ui-monospace,Menlo,monospace" font-size="11">EVIDENCE VAULT · chmod -w + chattr +i · SHA-256 pre/post</text>
+
+        <!-- runner box -->
+        <rect x="60" y="100" width="960" height="320" rx="10" fill="none" stroke="#59ffaf" stroke-dasharray="6 4"/>
+        <text x="76" y="124" fill="#59ffaf" font-family="ui-monospace,Menlo,monospace" font-size="11">TOOL RUNNER · allow-list · subprocess + timeout · captured I/O</text>
+
+        <!-- audit box -->
+        <rect x="80" y="140" width="920" height="260" rx="10" fill="none" stroke="#ffb454" stroke-dasharray="6 4"/>
+        <text x="96" y="164" fill="#ffb454" font-family="ui-monospace,Menlo,monospace" font-size="11">AUDIT CHAIN · append-only JSONL · prev_hash → entry_hash · fsync</text>
+
+        <!-- orchestrator -->
+        <rect x="120" y="200" width="220" height="78" rx="10" fill="url(#grOrch)" stroke="#6ea8ff"/>
+        <text x="230" y="228" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif" font-weight="600" font-size="14">Orchestrator</text>
+        <text x="230" y="248" text-anchor="middle" fill="#8b97a3" font-family="Inter,sans-serif" font-size="11">Claude · plan→act→reflect</text>
+        <text x="230" y="263" text-anchor="middle" fill="#8b97a3" font-family="Inter,sans-serif" font-size="11">never sees raw filesystem</text>
+
+        <!-- mcp -->
+        <rect x="430" y="200" width="220" height="78" rx="10" fill="#161b22" stroke="#59ffaf"/>
+        <text x="540" y="228" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif" font-weight="600" font-size="14">MCP Server</text>
+        <text x="540" y="248" text-anchor="middle" fill="#8b97a3" font-family="Inter,sans-serif" font-size="11">JSON-RPC over stdio</text>
+        <text x="540" y="263" text-anchor="middle" fill="#8b97a3" font-family="Inter,sans-serif" font-size="11">12 SIFT tools</text>
+
+        <!-- runner core -->
+        <rect x="740" y="200" width="240" height="78" rx="10" fill="#161b22" stroke="#59ffaf"/>
+        <text x="860" y="228" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif" font-weight="600" font-size="14">subprocess + hash</text>
+        <text x="860" y="248" text-anchor="middle" fill="#8b97a3" font-family="Inter,sans-serif" font-size="11">vol.py · fls · yara · plaso</text>
+        <text x="860" y="263" text-anchor="middle" fill="#8b97a3" font-family="Inter,sans-serif" font-size="11">stdout digested → audit</text>
+
+        <!-- audit chain -->
+        <rect x="220" y="320" width="640" height="62" rx="8" fill="#161b22" stroke="#ffb454"/>
+        <text x="540" y="345" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif" font-weight="600" font-size="13">audit.jsonl  ·  E000001 → E000002 → E000003 → … → E000019</text>
+        <text x="540" y="365" text-anchor="middle" fill="#8b97a3" font-family="ui-monospace,Menlo,monospace" font-size="11">prev_hash = SHA-256(previous entry)   ·   entry_hash = SHA-256(canonical(this))</text>
+
+        <!-- arrows -->
+        <path d="M 340 240 L 425 240" stroke="#8b97a3" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M 650 240 L 735 240" stroke="#8b97a3" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M 540 278 L 540 318" stroke="#8b97a3" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+
+        <!-- validator (outside the orchestrator's reach) -->
+        <rect x="20" y="400" width="220" height="40" rx="8" fill="#0e1217" stroke="#59ffaf" stroke-width="1.2"/>
+        <text x="130" y="425" text-anchor="middle" fill="#59ffaf" font-family="Inter,sans-serif" font-size="12" font-weight="600">Validator agent (post-hoc, no shared state)</text>
+        <path d="M 130 400 L 130 360 L 220 360" stroke="#59ffaf" stroke-dasharray="3 3" stroke-width="1.2" fill="none" marker-end="url(#arr)"/>
+      </svg>
+    </div>
+
+    <div class="boundaries" style="margin-top: 28px;">
+      <div class="boundary">
+        <div class="b-num">Boundary 0</div>
+        <h3>Container</h3>
+        <p><code class="inline">network_mode: none</code>, <code class="inline">read_only: true</code>,
+          tmpfs scratch, capabilities droppate.</p>
+      </div>
+      <div class="boundary">
+        <div class="b-num">Boundary 1</div>
+        <h3>EvidenceVault</h3>
+        <p>Path containment, SHA-256 pre/post, lock immutabile, copie scratch in tmpfs.</p>
+      </div>
+      <div class="boundary">
+        <div class="b-num">Boundary 2</div>
+        <h3>ToolRunner</h3>
+        <p>Allow-list dei binari, validazione argv, subprocess con timeout, I/O catturato.</p>
+      </div>
+      <div class="boundary">
+        <div class="b-num">Boundary 3</div>
+        <h3>AuditChain</h3>
+        <p>Append-only JSONL, hash chain SHA-256, <code class="inline">fsync</code> ad ogni write.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── TOOLS ─────────── -->
+<section id="tools">
+  <div class="wrap">
+    <h2><span class="num">04</span>I tool DFIR esposti via MCP</h2>
+    <p class="sub">
+      Ogni tool è esposto come tool MCP standard. Lo schema JSON limita l'argv (niente plugin
+      arbitrari, niente flag fuori scope) e il wrapper risolve i nomi degli artifact <em>solo</em>
+      attraverso la vault.
+    </p>
+    <table class="tools">
+      <thead><tr><th>Tool MCP</th><th>Binary SIFT</th><th>Cosa fa</th></tr></thead>
+      <tbody>
+        <tr><td>volatility</td><td>vol.py</td><td>Analisi memoria: <code class="inline">pslist</code>, <code class="inline">pstree</code>, <code class="inline">netscan</code>, <code class="inline">malfind</code>, <code class="inline">cmdline</code>, <code class="inline">filescan</code>, <code class="inline">registry.*</code></td></tr>
+        <tr><td>log2timeline</td><td>log2timeline.py</td><td>Timeline forense Plaso da immagini disco</td></tr>
+        <tr><td>psort</td><td>psort.py</td><td>Conversione storage Plaso → CSV L2T</td></tr>
+        <tr><td>fls</td><td>fls (Sleuthkit)</td><td>Listing file da immagine disco</td></tr>
+        <tr><td>icat</td><td>icat (Sleuthkit)</td><td>Estrazione contenuto file per inode</td></tr>
+        <tr><td>mmls / fsstat</td><td>Sleuthkit</td><td>Layout partizioni e metadati filesystem</td></tr>
+        <tr><td>yara_scan</td><td>yara</td><td>Scan IOC su artifact</td></tr>
+        <tr><td>strings_scan</td><td>strings</td><td>Estrazione stringhe stampabili</td></tr>
+        <tr><td>file_type</td><td>file</td><td>Identificazione libmagic</td></tr>
+        <tr><td>exiftool</td><td>exiftool</td><td>Metadata estesi (PE, EXIF, ...)</td></tr>
+        <tr><td>sha256</td><td>sha256sum</td><td>Re-hash on-demand registrato in catena</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ─────────── FLUSSO DI UNA CHIAMATA ─────────── -->
+<section id="flusso">
+  <div class="wrap">
+    <h2><span class="num">05</span>Una singola chiamata, end-to-end</h2>
+    <p class="sub">
+      Quando l'orchestratore invoca <code class="inline">volatility(artifact="memory.dmp", plugin="pslist")</code>,
+      ecco cosa succede in 9 passi &mdash; tutti in codice, tutti loggati.
+    </p>
+
+<pre><span class="c"># 1.</span> MCP riceve la tool_use call
+<span class="c"># 2.</span> assert_tool_allowed(<span class="s">"volatility"</span>)         <span class="c"># allow-list check</span>
+<span class="c"># 3.</span> assert_argv_shape([<span class="s">"-q"</span>, <span class="s">"pslist"</span>])     <span class="c"># no \n, no \0, no shell</span>
+<span class="c"># 4.</span> EvidenceVault._resolve_inside(<span class="s">"memory.dmp"</span>)  <span class="c"># containment</span>
+<span class="c"># 5.</span> scratch = vault.scratch_copy(<span class="s">"memory.dmp"</span>)    <span class="c"># tmpfs read-only copy</span>
+<span class="c"># 6.</span> input_hashes = {<span class="s">"memory.dmp"</span>: vault.hash_of(<span class="s">"memory.dmp"</span>)}
+<span class="c"># 7.</span> proc = subprocess.run([<span class="s">"vol.py"</span>, <span class="s">"-f"</span>, scratch, <span class="s">"-q"</span>, <span class="s">"pslist"</span>],
+                       capture_output=<span class="n">True</span>, timeout=<span class="n">600</span>)
+<span class="c"># 8.</span> vault.verify_unchanged(<span class="s">"memory.dmp"</span>)          <span class="c"># SHA-256 didn't drift</span>
+<span class="c"># 9.</span> entry = chain.append(
+        tool=<span class="s">"volatility"</span>,
+        params={<span class="s">"argv"</span>: [<span class="s">"-q"</span>, <span class="s">"pslist"</span>]},
+        input_hashes=input_hashes,
+        stdout=proc.stdout, stderr=proc.stderr,
+        exit_code=proc.returncode, duration_ms=...,
+   ).seal()                                       <span class="c"># entry_hash = SHA-256(canonical_json)</span>
+
+<span class="c"># →</span> evidence_id = <span class="ok">"E000001-b92679de"</span>     <span class="c"># the only thing the agent gets back</span>
+</pre>
+  </div>
+</section>
+
+<!-- ─────────── ANTI-ALLUCINAZIONE ─────────── -->
+<section id="anti-allucinazione">
+  <div class="wrap">
+    <h2><span class="num">06</span>Anti-allucinazione: una claim, una citazione</h2>
+    <p class="sub">
+      Il <code class="inline">ClaimValidator</code> trasforma il report dell'orchestratore
+      in righe (<code class="inline">- &lt;claim&gt; [E######-xxxxxxxx]</code>), risolve ogni
+      citazione contro la catena, e verifica che il testo citato in backtick sia <em>davvero</em>
+      presente nello stdout registrato. È un controllo deterministico, non un altro LLM.
+    </p>
+
+    <div class="audit">
+      <div class="panel">
+        <h3>Bullet del report finale</h3>
+<pre>## Findings
+- suspicious process line: `2104   1820  powershell.exe ...
+  -enc SQBFAFgAIAAo...` <span class="ok">[E000005-a227f194]</span>
+- YARA match: `Mimikatz_Generic /scratch/memory.dmp`
+  <span class="ok">[E000006-24c4b9fe]</span>
+- suspicious string: `sekurlsa::logonpasswords`
+  <span class="ok">[E000007-e539e600]</span>
+- [HYP] possible C2 domain rotation observed
+- The attacker exfiltrated 4 GB of data
+  <span class="warn">⚠️ DROPPED (unsupported: no audit citation)</span>
+</pre>
+      </div>
+      <div class="panel">
+        <h3>Audit entry corrispondente</h3>
+<pre>{
+  <span class="n">"seq"</span>: <span class="ok">5</span>,
+  <span class="n">"timestamp"</span>: <span class="s">"2026-04-26T16:08:57.948944Z"</span>,
+  <span class="n">"evidence_id"</span>: <span class="s">"E000005-a227f194"</span>,
+  <span class="n">"tool"</span>: <span class="s">"volatility"</span>,
+  <span class="n">"params"</span>: { <span class="n">"argv"</span>: [<span class="s">"-f"</span>, <span class="s">"…"</span>, <span class="s">"-q"</span>, <span class="s">"cmdline"</span>] },
+  <span class="n">"input_hashes"</span>: {
+    <span class="n">"memory.dmp"</span>: <span class="s">"eda69814…548f3a15"</span>
+  },
+  <span class="n">"stdout_sha256"</span>: <span class="s">"099f5b10…ef34e5aa"</span>,
+  <span class="n">"exit_code"</span>: <span class="ok">0</span>,
+  <span class="n">"prev_hash"</span>: <span class="s">"1c37015a…ba0a46f6"</span>,
+  <span class="n">"entry_hash"</span>: <span class="s">"7e9f221d…0a44f1c2"</span>
+}</pre>
+      </div>
+    </div>
+
+    <div class="verdicts">
+      <span class="pill ok">grounded — citazione valida + tool exit 0</span>
+      <span class="pill warn">partially_grounded — alcune citazioni mancanti</span>
+      <span class="pill bad">unsupported — nessuna citazione</span>
+      <span class="pill bad">contradicted — il testo in backtick non è nello stdout citato</span>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────── THREAT TABLE ─────────── -->
+<section id="minacce">
+  <div class="wrap">
+    <h2><span class="num">07</span>Modello delle minacce ↔ mitigazione</h2>
+    <p class="sub">
+      Ogni guardrail vive in una funzione precisa. Sconfiggerli richiede modificare il sorgente
+      di DoNoHarm, non jailbreakare un system prompt.
+    </p>
+
+    <table class="tm">
+      <thead><tr><th>Minaccia</th><th>Mitigazione</th><th>Dove vive</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>L'agente modifica un file di evidence in place</td>
+          <td>Vault locka il file (<code class="inline">chmod -w</code> + <code class="inline">chattr +i</code>) e i tool operano su copie scratch in tmpfs</td>
+          <td>guardrails.EvidenceVault</td>
+        </tr>
+        <tr>
+          <td>L'agente esce dalla evidence root via <code class="inline">..</code> o symlink</td>
+          <td>Risoluzione path + <code class="inline">.relative_to(root)</code> con <code class="inline">strict=True</code></td>
+          <td>EvidenceVault._resolve_inside</td>
+        </tr>
+        <tr>
+          <td>L'agente esegue shell arbitraria</td>
+          <td>Allow-list dei binari + validazione argv shape (no <code class="inline">\n \r \0</code>)</td>
+          <td>guardrails.ALLOWED_BINARIES</td>
+        </tr>
+        <tr>
+          <td>L'audit log viene manipolato per nascondere uno step</td>
+          <td>Hash chain SHA-256: <code class="inline">verify()</code> rileva tampering al primo byte</td>
+          <td>audit.AuditChain.verify</td>
+        </tr>
+        <tr>
+          <td>L'agente fabbrica una conclusione (allucinazione)</td>
+          <td>Ogni claim deve citare un <code class="inline">evidence_id</code>; le claim non citate vengono droppate</td>
+          <td>hallucination.ClaimValidator</td>
+        </tr>
+        <tr>
+          <td>Un tool produce output non deterministico che drifta a un re-run</td>
+          <td>Il validator ri-esegue un sample e confronta lo stdout byte-per-byte</td>
+          <td>validator.validate</td>
+        </tr>
+        <tr>
+          <td>Esfiltrazione di rete via plugin del tool</td>
+          <td><code class="inline">network_mode: none</code> + <code class="inline">unshare -n</code> nel compose</td>
+          <td>docker-compose.yml</td>
+        </tr>
+        <tr>
+          <td>L'agente loopa su un errore senza progredire</td>
+          <td>Conteggio fallimenti per intent: dopo 2 retry sullo stesso input, downgrade a <code class="inline">[HYP]</code></td>
+          <td>agent.Orchestrator</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ─────────── NUMERI ─────────── -->
+<section id="numeri">
+  <div class="wrap">
+    <h2><span class="num">08</span>I numeri della run di riferimento</h2>
+    <p class="sub">
+      <strong>CASE-EVIL-001</strong>, scenario sintetico di intrusione AI-driven (macro Office →
+      PowerShell encodato → loader rundll32 da UNC → C2 HTTPS → dump LSASS → enumerazione
+      Domain Admins). Eseguito offline, senza SIFT, senza API key.
+    </p>
+
+<pre><span class="c">$ python examples/run_investigation.py</span>
+[+] case=CASE-EVIL-001 artifacts=9
+{
+  <span class="n">"case"</span>: <span class="s">"CASE-EVIL-001"</span>,
+  <span class="n">"audit_chain_ok"</span>: <span class="ok">true</span>,
+  <span class="n">"artifacts_unchanged"</span>: <span class="ok">true</span>,
+  <span class="n">"claims_total"</span>: <span class="ok">32</span>,
+  <span class="n">"claims_grounded"</span>: <span class="ok">32</span>,
+  <span class="n">"claims_unsupported"</span>: <span class="ok">0</span>,
+  <span class="n">"claims_contradicted"</span>: <span class="ok">0</span>,
+  <span class="n">"audit_entries"</span>: <span class="ok">19</span>,
+  <span class="n">"runs_dir"</span>: <span class="s">"runs/CASE-EVIL-001"</span>
+}
+RESULT: <span class="ok">PASS</span>
+</pre>
+  </div>
+</section>
+
+<!-- ─────────── HACKATHON FIT ─────────── -->
+<section id="hackathon">
+  <div class="wrap">
+    <h2><span class="num">09</span>Mappatura sui criteri di FIND EVIL</h2>
+    <p class="sub">
+      I criteri di giudizio sono pesati in quest'ordine, e DoNoHarm ha una risposta architetturale
+      precisa per ciascuno.
+    </p>
+    <table class="tm">
+      <thead><tr><th>Criterio</th><th>Risposta di DoNoHarm</th><th>File</th></tr></thead>
+      <tbody>
+        <tr><td>Autonomous Execution Quality (tiebreaker)</td><td>Loop bounded plan→act→reflect→cite, regola 2-strike retry-then-degrade, log step-by-step</td><td>agent.py · orchestrator.jsonl</td></tr>
+        <tr><td>IR Accuracy (hallucination mitigation)</td><td>Filtro architetturale: nessuna claim non citata sopravvive al validator</td><td>hallucination.py · validator.py</td></tr>
+        <tr><td>Breadth/Depth</td><td>12 tool SIFT, copertura initial access → execution → persistence → lateral movement → credential access</td><td>tools/dfir.py · examples/sample_case</td></tr>
+        <tr><td>Constraint Implementation (architectural &gt; prompt)</td><td>4 trust boundaries in codice; sconfiggerli = modificare il sorgente</td><td>guardrails.py · runner.py</td></tr>
+        <tr><td>Audit Trail Quality</td><td>Hash chain SHA-256, ogni claim ↔ evidence_id ↔ argv ↔ stdout digest</td><td>audit.py · runs/&lt;case&gt;/audit.jsonl</td></tr>
+        <tr><td>Usability &amp; Documentation</td><td>1 comando per la demo, 1 immagine Docker per SIFT, README + ARCHITECTURE + ACCURACY + DEPLOYMENT</td><td>tutto il repo</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ─────────── TRY IT ─────────── -->
+<section id="try">
+  <div class="wrap">
+    <h2><span class="num">10</span>Provarlo in 30 secondi</h2>
+    <p class="sub">
+      Senza SIFT installato, senza API key, senza rete. I simulatori deterministici ricalcano
+      l'output reale di Volatility/Plaso/YARA e ogni entry simulata è marcata
+      <code class="inline">notes="SIMULATED"</code> nella catena.
+    </p>
+<pre><span class="c">$ git clone https://github.com/&lt;owner&gt;/donoharm</span>
+<span class="c">$ cd donoharm</span>
+<span class="c">$ python -m pip install -r requirements.txt</span>
+<span class="c">$ PYTHONPATH=src python examples/run_investigation.py</span>
+[+] case=CASE-EVIL-001 artifacts=9
+RESULT: <span class="ok">PASS</span>
+
+<span class="c"># verificare la catena di custodia</span>
+<span class="c">$ donoharm verify --case CASE-EVIL-001</span>
+OK — chain of 19 entries verified
+
+<span class="c"># tamper test: una modifica di un byte → catena rotta al next read</span>
+<span class="c">$ sed -i s/pslist/pstree/ runs/CASE-EVIL-001/audit.jsonl</span>
+<span class="c">$ donoharm verify --case CASE-EVIL-001</span>
+<span class="warn">BROKEN at evidence_id E000001-b92679de</span>
+</pre>
+  </div>
+</section>
+
+<!-- ─────────── DELIVERABLES ─────────── -->
+<section id="deliverables">
+  <div class="wrap">
+    <h2><span class="num">11</span>Cosa c'è nella submission</h2>
+    <p class="sub">Tutti gli 8 deliverable richiesti dalla submission Devpost.</p>
+    <table class="checklist">
+      <tr><td>✓</td><td>Repo pubblico GitHub MIT</td><td>LICENSE</td></tr>
+      <tr><td>✓</td><td>Demo video ≤5 min (script narrato)</td><td>docs/DEMO_SCRIPT.md</td></tr>
+      <tr><td>✓</td><td>Architecture diagram + descrizione</td><td>ARCHITECTURE.md · docs/index.html</td></tr>
+      <tr><td>✓</td><td>Project description (Devpost)</td><td>README.md · docs/DEVPOST.md</td></tr>
+      <tr><td>✓</td><td>Dataset documentation + manifest</td><td>examples/sample_case/dataset.md · MANIFEST.txt</td></tr>
+      <tr><td>✓</td><td>Accuracy report (FP, missed, integrity)</td><td>ACCURACY.md</td></tr>
+      <tr><td>✓</td><td>Try-it-out instructions / deployment</td><td>README + DEPLOYMENT.md + Dockerfile</td></tr>
+      <tr><td>✓</td><td>Agent execution logs strutturati</td><td>runs/&lt;case&gt;/audit.jsonl · orchestrator.jsonl</td></tr>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <span>DoNoHarm · MIT License · Submission per <a href="https://findevil.devpost.com/" target="_blank" rel="noopener">FIND EVIL</a> · SANS Institute · 2026</span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
