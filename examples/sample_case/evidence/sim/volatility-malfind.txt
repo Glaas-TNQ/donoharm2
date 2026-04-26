@@ -1,0 +1,16 @@
+Volatility 3 Framework (simulated)
+Plugin: windows.malfind.Malfind
+
+Process: rundll32.exe   PID: 3320   Address: 0x000001f5d2a40000
+Vad Tag: VadS   Protection: PAGE_EXECUTE_READWRITE
+Hexdump:
+0x000001f5d2a40000  4d 5a 90 00 03 00 00 00  04 00 00 00 ff ff 00 00   MZ..............
+0x000001f5d2a40010  b8 00 00 00 00 00 00 00  40 00 00 00 00 00 00 00   ........@.......
+Disasm:
+0x000001f5d2a40000  dec ebp
+0x000001f5d2a40001  pop edx
+0x000001f5d2a40002  nop
+
+Process: powershell.exe PID: 2104   Address: 0x00000201aa1b0000
+Vad Tag: VadS   Protection: PAGE_EXECUTE_READWRITE
+(injected shellcode — entropy 7.92)

@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:findevil.devpost.com)",
+      "Bash(python -c \"import sys; sys.path.insert\\(0, 'src'\\); from donoharm.agent import Orchestrator; from donoharm.mcp_server import build_session; from donoharm.validator import validate; from pathlib import Path; s = build_session\\('CASE-EVIL-001', [Path\\('examples/sample_case/evidence'\\)], Path\\('runs'\\), dry_run=True\\); o = Orchestrator\\(session=s\\); r = o.investigate\\('triage'\\); v = validate\\(s, r\\); print\\('chain_ok=', v.chain_ok, 'artifacts_unchanged=', v.artifacts_unchanged, 'total=', v.claims_total, 'grounded=', v.claims_grounded, 'unsupp=', v.claims_unsupported, 'contra=', v.claims_contradicted\\)\")",
+      "Bash(python -m pip install pytest pytest-asyncio rich click pydantic)",
+      "Bash(PYTHONPATH=src python -m pytest tests/ -q)",
+      "Bash(PYTHONPATH=src python examples/run_investigation.py)",
+      "Bash(tee examples/sample_run.log)",
+      "Bash(python -c \"import json,sys; [print\\(json.dumps\\(json.loads\\(l\\), indent=2\\)\\) for l in sys.stdin]\")",
+      "Bash(PYTHONPATH=src python examples/run_investigation.py --hash-check)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}

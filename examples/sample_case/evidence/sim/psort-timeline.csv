@@ -1,0 +1,9 @@
+datetime,timestamp_desc,source,source_long,message
+2026-04-26T09:14:21Z,Process Created,EVTX,Security 4688,WINWORD.EXE opened Q2_Forecast.docm by svc-backup
+2026-04-26T09:14:33Z,Process Created,EVTX,Security 4688,powershell.exe -nop -w hidden -enc SQBFAFgAIAAo (parent: WINWORD.EXE)
+2026-04-26T09:14:51Z,Process Created,EVTX,Security 4688,rundll32.exe \\share01\loader.dll Start (parent: powershell.exe)
+2026-04-26T09:14:53Z,Network,FW,Outbound,rundll32.exe -> 203.0.113.66:443
+2026-04-26T09:14:57Z,Process Created,EVTX,Security 4688,"net group ""Domain Admins"" /domain"
+2026-04-26T09:15:02Z,Registry Set,REG,HKCU\Software\Microsoft\Windows\CurrentVersion\Run,Updater=loader.dll
+2026-04-26T09:15:12Z,Process Created,EVTX,Security 4688,lsass_dump.exe --out cred_dump.bin (parent: rundll32.exe)
+2026-04-26T09:15:30Z,File Created,MFT,$STANDARD_INFORMATION,C:\Users\svc-backup\AppData\Local\Temp\cred_dump.bin

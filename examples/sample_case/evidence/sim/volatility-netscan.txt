@@ -1,0 +1,7 @@
+Volatility 3 Framework (simulated)
+Plugin: windows.netscan.NetScan
+
+Offset             Proto  LocalAddr           ForeignAddr            State        PID    Owner            Created
+0xfffffa800abc1010 TCPv4  10.0.4.42:51234     203.0.113.66:443       ESTABLISHED  3320   rundll32.exe     2026-04-26 09:14:53 UTC
+0xfffffa800abc2020 TCPv4  10.0.4.42:51244     203.0.113.66:443       ESTABLISHED  3320   rundll32.exe     2026-04-26 09:15:02 UTC
+0xfffffa800abc3030 TCPv4  10.0.4.42:51301     10.0.0.10:445          ESTABLISHED  3408   net.exe          2026-04-26 09:14:57 UTC

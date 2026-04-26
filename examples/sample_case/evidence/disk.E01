@@ -1,0 +1,4 @@
+DONOHARM-PLACEHOLDER-DISK-IMAGE
+Replace with a real Expert Witness Format (E01) disk image on SIFT.
+The simulator returns deterministic Sleuthkit `fls` output for the
+synthetic scenario regardless of this file's contents.

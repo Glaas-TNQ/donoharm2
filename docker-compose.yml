@@ -1,0 +1,47 @@
+version: "3.9"
+
+# Default service: portable Python image with the deterministic simulators.
+# Use this for the demo video, judging machines, and CI.
+services:
+  donoharm:
+    build:
+      context: .
+      target: donoharm
+    image: donoharm:latest
+    network_mode: none           # architectural: no egress at all
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /opt/donoharm/runs
+    volumes:
+      - ./examples/sample_case/evidence:/cases/CASE-EVIL-001/evidence:ro
+      - ./runs:/opt/donoharm/runs
+    environment:
+      - PYTHONUNBUFFERED=1
+    command:
+      - investigate
+      - --case
+      - CASE-EVIL-001
+      - --evidence
+      - /cases/CASE-EVIL-001/evidence
+      - --runs
+      - /opt/donoharm/runs
+
+  # Opt-in service that runs DoNoHarm against real SIFT binaries.
+  # Build separately: docker build --target donoharm-sift -t donoharm:sift .
+  donoharm-sift:
+    image: donoharm:sift
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN]         # required for chattr +i on bind mounts
+    volumes:
+      - ./examples/sample_case/evidence:/cases/CASE-EVIL-001/evidence:ro
+      - ./runs:/opt/donoharm/runs
+    profiles: ["sift"]
+    command:
+      - investigate
+      - --case
+      - CASE-EVIL-001
+      - --evidence
+      - /cases/CASE-EVIL-001/evidence
+      - --no-dry-run

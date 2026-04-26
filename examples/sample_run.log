@@ -1,0 +1,13 @@
+[+] case=CASE-EVIL-001 artifacts=9
+{
+  "case": "CASE-EVIL-001",
+  "audit_chain_ok": true,
+  "artifacts_unchanged": true,
+  "claims_total": 32,
+  "claims_grounded": 32,
+  "claims_unsupported": 0,
+  "claims_contradicted": 0,
+  "audit_entries": 19,
+  "runs_dir": "C:\\Users\\Luca\\Desktop\\donoharm\\runs\\CASE-EVIL-001"
+}
+RESULT: PASS

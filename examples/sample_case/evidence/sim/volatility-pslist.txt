@@ -1,0 +1,15 @@
+Volatility 3 Framework 2.7.0 (simulated)
+Plugin: windows.pslist.PsList
+
+PID    PPID  ImageFileName       Offset(V)         Threads  Handles  SessionId  Wow64  CreateTime                       ExitTime
+4      0     System              0xfffffa8001c5e040  98       -        N/A        False  2026-04-26 09:12:00.000000 UTC   N/A
+612    4     smss.exe            0xfffffa8002d5b040  3        -        N/A        False  2026-04-26 09:12:01.111111 UTC   N/A
+748    612   csrss.exe           0xfffffa8002fee040  10       -        0          False  2026-04-26 09:12:02.222222 UTC   N/A
+820    748   winlogon.exe        0xfffffa8003123040  5        -        1          False  2026-04-26 09:12:03.333333 UTC   N/A
+1100   820   explorer.exe        0xfffffa800344f040  31       -        1          False  2026-04-26 09:12:08.444444 UTC   N/A
+1820   1100  WINWORD.EXE         0xfffffa80038ad040  18       -        1          False  2026-04-26 09:14:21.012345 UTC   N/A
+2104   1820  powershell.exe      0xfffffa8003a99040  9        -        1          False  2026-04-26 09:14:33.987654 UTC   N/A
+3320   2104  rundll32.exe        0xfffffa8003c11040  6        -        1          False  2026-04-26 09:14:51.555555 UTC   N/A
+3404   3320  cmd.exe             0xfffffa8003d22040  1        -        1          False  2026-04-26 09:14:55.666666 UTC   N/A
+3408   3404  net.exe             0xfffffa8003d33040  1        -        1          False  2026-04-26 09:14:57.777777 UTC   2026-04-26 09:14:58 UTC
+3501   3320  lsass_dump.exe      0xfffffa8003e44040  2        -        1          False  2026-04-26 09:15:12.000000 UTC   N/A

@@ -1,0 +1,6 @@
+DONOHARM-PLACEHOLDER-MEMORY-IMAGE
+This file is intentionally a deterministic, hash-stable placeholder so
+the audit chain produces the same SHA-256 on every run of the demo.
+Replace with a real Windows memory dump (e.g. via DumpIt, FTK Imager,
+WinPmem) when running on the SIFT Workstation. The simulators in
+donoharm.simulators provide realistic Volatility output regardless.

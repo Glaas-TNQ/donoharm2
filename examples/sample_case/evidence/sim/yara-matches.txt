@@ -1,0 +1,4 @@
+Mimikatz_Generic /scratch/memory.dmp
+PowerShell_Encoded /scratch/memory.dmp
+Cobalt_Strike_Beacon_Config /scratch/memory.dmp
+Suspicious_RunDll32_Network_Loader /scratch/memory.dmp
